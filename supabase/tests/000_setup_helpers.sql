@@ -44,6 +44,30 @@ $$;
 grant execute on function tests.authenticate_as(uuid), tests.authenticate_service(), tests.clear_authentication()
   to anon, authenticated, service_role;
 
+create or replace function tests.create_occupant(
+  p_username text,
+  p_is_admin boolean default false,
+  p_is_active boolean default true
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_id uuid := gen_random_uuid();
+begin
+  insert into auth.users (id, email, aud, role, instance_id)
+  values (v_id, p_username || '@setara.internal', 'authenticated', 'authenticated',
+          '00000000-0000-0000-0000-000000000000');
+  insert into public.occupants (id, username, full_name, is_admin, is_active)
+  values (v_id, p_username, initcap(p_username), p_is_admin, p_is_active);
+  return v_id;
+end;
+$$;
+
+grant execute on function tests.create_occupant(text, boolean, boolean) to anon, authenticated, service_role;
+
 select plan(1);
 select pass('test helpers loaded');
 select * from finish();
