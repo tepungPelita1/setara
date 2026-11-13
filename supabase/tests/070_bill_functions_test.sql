@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(29);
 
 create temp table ids (k text primary key, v uuid);
 grant all on ids to public;
@@ -42,6 +42,8 @@ select is((select share_sen from public.bills where id = tests.id('air')), 8010:
 select is((select surplus_sen from public.bills where id = tests.id('air')), 25::bigint, 'air surplus');
 select is((select count(*) from public.audit_log where action = 'bill.amount_set' and entity_id = tests.id('air')::text), 1::bigint, 'amount audit');
 
+select is((select occupant_count from public.bills where id = tests.id('air')), (select count(*)::int from public.obligations where bill_id = tests.id('air')), 'occupant_count matches obligation rows');
+
 select throws_ok($$select public.create_bill_now('sewa', (date_trunc('month', now() at time zone 'Asia/Kuala_Lumpur') - interval '1 month')::date)$$,
   'P0001', 'SETARA_INVALID_MONTH', 'past month rejected');
 select throws_ok(format('select public.set_bill_amount(%L, 0)', tests.id('air')), 'P0001', 'SETARA_INVALID_AMOUNT', 'zero amount');
@@ -61,6 +63,20 @@ select throws_ok(format('select public.set_bill_amount(%L, 5000)', tests.id('air
 
 select tests.authenticate_as(tests.id('ali'));
 select throws_ok($$select public.create_bill_now('wifi')$$, 'P0001', 'SETARA_NOT_ADMIN', 'non-admin rejected');
+
+-- guard: paid bill (unlocked) cannot be rebuilt
+select tests.clear_authentication();
+update public.bills set locked_at = null where id = tests.id('air');
+insert into public.payments (obligation_id, amount_sen, method, submitted_by)
+  select id, amount_sen, 'admin_recorded', occupant_id from public.obligations
+   where bill_id = tests.id('air') limit 1;
+select throws_ok(format('select private.create_obligations(%L, 1000)', tests.id('air')), 'P0001', 'SETARA_BILL_LOCKED', 'payment blocks rebuild');
+select is((select count(*) from public.obligations where bill_id = tests.id('air')), 3::bigint, 'obligations unchanged');
+select is((select count(*) from public.payments), 1::bigint, 'payment unchanged');
+delete from public.payments;
+update public.bills set locked_at = now() where id = tests.id('air');
+select throws_ok(format('select private.create_obligations(%L, 1000)', tests.id('air')), 'P0001', 'SETARA_BILL_LOCKED', 'locked blocks rebuild');
+update public.bills set locked_at = null where id = tests.id('air');
 
 -- Review Focus 1: no active occupants at all
 select tests.clear_authentication();

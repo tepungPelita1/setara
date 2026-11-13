@@ -36,7 +36,8 @@ $$;
 -- ---------------------------------------------------------------------------
 
 -- Replaces a bill's obligations with one per active occupant and sets the amounts.
--- Only ever called on an unlocked bill (so there are no payments to lose).
+-- Refuses a locked bill or one with any payment (voided or not), so no payment is lost.
+-- Takes one snapshot of the active occupants and uses it for count, rows and notifications.
 create function private.create_obligations(p_bill_id uuid, p_total_sen bigint)
 returns void
 language plpgsql
@@ -44,14 +45,31 @@ security invoker
 set search_path = ''
 as $$
 declare
+  v_ids uuid[];
   v_count int;
   v_share bigint;
   v_code text;
   v_name text;
   v_due date;
-  r record;
+  v_locked timestamptz;
+  v_occ uuid;
 begin
-  select count(*) into v_count from public.occupants where is_active;
+  select locked_at, category_code, due_date into v_locked, v_code, v_due
+    from public.bills where id = p_bill_id for update;
+  if not found then
+    raise exception 'SETARA_NOT_FOUND' using errcode = 'P0001';
+  end if;
+  if v_locked is not null or exists (
+    select 1 from public.payments p
+      join public.obligations o on o.id = p.obligation_id
+     where o.bill_id = p_bill_id
+  ) then
+    raise exception 'SETARA_BILL_LOCKED' using errcode = 'P0001';
+  end if;
+
+  select coalesce(array_agg(id order by display_order), '{}') into v_ids
+    from public.occupants where is_active;
+  v_count := coalesce(array_length(v_ids, 1), 0);
   if v_count < 1 then
     raise exception 'SETARA_NO_OCCUPANTS' using errcode = 'P0001';
   end if;
@@ -61,17 +79,13 @@ begin
 
   update public.bills
      set total_sen = p_total_sen, occupant_count = v_count, share_sen = v_share, updated_at = now()
-   where id = p_bill_id
-  returning category_code, due_date into v_code, v_due;
-  if not found then
-    raise exception 'SETARA_NOT_FOUND' using errcode = 'P0001';
-  end if;
+   where id = p_bill_id;
   select name into v_name from public.bill_categories where code = v_code;
 
-  for r in select id from public.occupants where is_active loop
+  foreach v_occ in array v_ids loop
     insert into public.obligations (bill_id, occupant_id, amount_sen)
-    values (p_bill_id, r.id, v_share);
-    perform private.notify(r.id, 'new_bill', p_bill_id, null, jsonb_build_object(
+    values (p_bill_id, v_occ, v_share);
+    perform private.notify(v_occ, 'new_bill', p_bill_id, null, jsonb_build_object(
       'category_code', v_code, 'category_name', v_name,
       'amount_sen', v_share, 'due_date', v_due));
   end loop;
