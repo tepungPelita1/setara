@@ -1,4 +1,5 @@
 begin;
+select tests.clear_seed();
 create extension if not exists pgtap with schema extensions;
 select plan(16);
 

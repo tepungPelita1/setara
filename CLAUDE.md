@@ -22,11 +22,16 @@ supabase start     # Postgres 17 + Auth + Storage + Realtime + Studio (needs Doc
 supabase stop
 supabase db reset  # re-apply migrations + seed from scratch
 supabase migration new <name>
+supabase test db   # pgTAP tests in supabase/tests/ (needs the stack running)
+supabase gen types typescript --local > src/lib/supabase/database.types.ts   # regenerate after schema changes
+node scripts/create-first-admin.mjs   # create the first admin (see script header for env vars)
 ```
 
 `supabase start` must be running before `npm run dev`, otherwise every Supabase call fails. Studio: http://127.0.0.1:54323 · API: http://127.0.0.1:54321 · Inbucket: http://127.0.0.1:54324 (unused — the app sends no email).
 
-**No test framework is configured yet.** Approved but not set up: pgTAP via `supabase test db` (allocation, rounding, RLS) and Vitest (small TS logic). No UI tests. Don't invent `npm test` before the harness exists.
+**Database tests are pgTAP**: `supabase test db` runs `supabase/tests/*.sql`. Vitest (small TS logic) is approved but not set up; no UI tests. Don't invent `npm test` before a TS harness exists.
+
+Seed files: `supabase/seed.sql` is local-dev only (categories, recipient row, four users with the public password `password123`); `supabase/production-seed.sql` holds only the categories and recipient row and is run once on a new project.
 
 ## Next.js 16 — read the docs first
 
@@ -58,8 +63,8 @@ Env: copy `.env.example` → `.env.local`; local dev points at `http://127.0.0.1
 - **Receipts** go in a *private* Storage bucket, served via signed URLs — never a public bucket. Only the owner and admins can read them; original bill statements are readable by all occupants.
 - **"Lewat" (overdue) is derived at read time** from the deadline (23:59 Asia/Kuala_Lumpur), never stored.
 - **Records are never deleted or silently overwritten**; admin corrections require a reason and go to the append-only audit log.
-- **Database schema is not designed yet.** The PRD is final, so the hold is lifted, but `supabase/migrations/` doesn't exist — schema design is the next step, not something to improvise inside a feature.
+- **Schema lives in `supabase/migrations/`**; clients are SELECT-only, writes go through RPCs in `public`, helpers in `private`; error codes `SETARA_*`. Generated types: `src/lib/supabase/database.types.ts` (regenerate, never hand-edit).
 
 ## Current state
 
-Scaffold only: `src/app/page.tsx` is a placeholder and `src/components/SupabaseStatus.tsx` is a temporary connectivity probe meant to be deleted once real resident/admin pages exist. No commits on `master` yet (default branch for PRs is `main`).
+Phase 1 (database) is done: schema, RLS, storage, RPCs, daily pg_cron job, pgTAP tests, seed data, generated types and typed Supabase clients. The frontend is still a scaffold: `src/app/page.tsx` is a placeholder and `src/components/SupabaseStatus.tsx` is a temporary connectivity probe meant to be deleted once real resident/admin pages exist. Default branch for PRs is `main`.

@@ -68,6 +68,25 @@ $$;
 
 grant execute on function tests.create_occupant(text, boolean, boolean) to anon, authenticated, service_role;
 
+-- supabase/seed.sql loads local dev data (categories, recipient row, users). The tests
+-- build their own fixtures, so each test file calls this right after `begin;` to start
+-- from an empty database. It runs inside the test transaction and is rolled back.
+create or replace function tests.clear_seed()
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  delete from public.payment_recipient;
+  delete from public.bill_categories;
+  delete from public.occupants;
+  delete from auth.users where email like '%@setara.internal';
+end;
+$$;
+
+grant execute on function tests.clear_seed() to anon, authenticated, service_role;
+
 select plan(1);
 select pass('test helpers loaded');
 select * from finish();

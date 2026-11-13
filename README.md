@@ -56,7 +56,12 @@ src/
     supabase/     # Supabase clients (browser & server)
 supabase/
   config.toml     # Supabase local config
-  migrations/     # SQL migrations (belum wujud — schema langkah seterusnya)
+  migrations/     # SQL migrations (schema, RLS, RPC, job harian)
+  tests/          # Ujian pgTAP (`supabase test db`)
+  seed.sql        # Data seed LOCAL sahaja (4 pengguna, kata laluan awam)
+  production-seed.sql  # Kategori bil + penerima bayaran; jalankan sekali di projek baru
+scripts/
+  create-first-admin.mjs  # Cipta admin pertama (env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ADMIN_*)
 docs/
   PRD.md          # Keperluan produk (v1.1)
 ```
@@ -66,4 +71,4 @@ docs/
 - **Money** disimpan sebagai integer sen (RM200.00 = `20000`), bukan float.
 - **Receipt** disimpan dalam Storage bucket private (signed URL), bukan public.
 - Bahagian setiap orang dibundarkan **ke atas ke 10 sen terdekat**; lebihan dipaparkan.
-- Database schema belum direka — langkah seterusnya selepas PRD.
+- Schema database ada dalam `supabase/migrations/`; klien hanya boleh SELECT, tulis melalui RPC.
