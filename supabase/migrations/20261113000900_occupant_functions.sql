@@ -1,5 +1,16 @@
 -- Occupant, recipient, notification and service-role RPCs (spec sections 6.1, 6.7, 6.8, 6.9, 9).
 
+-- Serialises every change that can remove an admin or move the payment recipient, so the
+-- last-admin and recipient guards cannot be raced. The key lives here only.
+create function private.lock_admin_roles()
+returns void
+language sql
+security invoker
+set search_path = ''
+as $$
+  select pg_advisory_xact_lock(hashtext('setara.admin_roles'));
+$$;
+
 create function public.set_payment_recipient(
   p_occupant_id uuid, p_qr_path text, p_account_name text, p_bank_name text, p_account_number text
 )
@@ -13,6 +24,7 @@ declare
   v_target public.occupants%rowtype;
   v_old public.payment_recipient%rowtype;
 begin
+  perform private.lock_admin_roles();
   select * into v_target from public.occupants where id = p_occupant_id;
   if not found then
     raise exception 'SETARA_NOT_FOUND' using errcode = 'P0001';
@@ -91,6 +103,7 @@ declare
   v_actor uuid := private.require_admin();
   v_old public.occupants%rowtype;
 begin
+  perform private.lock_admin_roles();
   select * into v_old from public.occupants where id = p_id for update;
   if not found then
     raise exception 'SETARA_NOT_FOUND' using errcode = 'P0001';
@@ -129,6 +142,7 @@ declare
   v_actor uuid := private.require_admin();
   v_old public.occupants%rowtype;
 begin
+  perform private.lock_admin_roles();
   select * into v_old from public.occupants where id = p_id for update;
   if not found then
     raise exception 'SETARA_NOT_FOUND' using errcode = 'P0001';

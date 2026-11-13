@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(48);
 
 create temp table ids (k text primary key, v uuid);
 grant all on ids to public;
@@ -40,6 +40,8 @@ select throws_ok(format($$select public.set_payment_recipient(%L, 'recipient/qr-
 select lives_ok(format($$select public.set_payment_recipient(%L, 'recipient/qr-1.png', 'Amin', 'Maybank', '123')$$, tests.id('amin')),
   'set recipient');
 select is((select account_number from public.payment_recipient), '123', 'recipient row stored');
+select cmp_ok((select count(*) from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and granted), '>=', 1::bigint, 'advisory lock held after set_payment_recipient');
+select is((select count(*) from pg_proc where proname in ('set_payment_recipient', 'set_occupant_admin', 'set_occupant_active') and pronamespace = 'public'::regnamespace and prosrc like '%private.lock_admin_roles()%'), 3::bigint, 'all three functions take the admin-roles lock');
 select is((select count(*) from public.audit_log where action = 'recipient.updated' and entity = 'payment_recipient'), 1::bigint, 'recipient audit');
 
 -- admin flags
@@ -50,6 +52,16 @@ select is((select count(*) from public.audit_log where action = 'occupant.admin_
 select throws_ok(format('select public.set_occupant_admin(%L, false)', tests.id('amin')), 'P0001', 'SETARA_IS_RECIPIENT', 'recipient cannot lose admin');
 select lives_ok(format('select public.set_occupant_admin(%L, false)', tests.id('ali')), 'revoke admin');
 select is((select count(*) from public.audit_log where action = 'occupant.admin_revoked'), 1::bigint, 'revoke audit');
+
+-- Recipient guard on deactivation. Reaching SETARA_IS_RECIPIENT needs a caller other than the target
+-- (SELF is checked first), so ali is made admin temporarily and tries to deactivate amin (the recipient).
+-- SETARA_LAST_ADMIN cannot be reached through set_occupant_active: the caller is always an active admin
+-- and must differ from the target, so another active admin always exists.
+select lives_ok(format('select public.set_occupant_admin(%L, true)', tests.id('ali')), 'grant admin again');
+select tests.authenticate_as(tests.id('ali'));
+select throws_ok(format('select public.set_occupant_active(%L, false)', tests.id('amin')), 'P0001', 'SETARA_IS_RECIPIENT', 'recipient cannot be deactivated');
+select lives_ok(format('select public.set_occupant_admin(%L, false)', tests.id('ali')), 'ali demotes self again');
+select tests.authenticate_as(tests.id('amin'));
 
 -- update_occupant
 select throws_ok(format($$select public.update_occupant(%L, 'Abu', null, '2026-05-01', '2026-04-01')$$, tests.id('abu')),
