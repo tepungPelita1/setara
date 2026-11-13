@@ -8,14 +8,17 @@ security invoker
 set search_path = ''
 as $$
 declare
-  v_today date := coalesce(p_today, private.today_myt());
-  v_month date := private.month_start(coalesce(p_today, private.today_myt()));
+  v_today date;
+  v_month date;
   v_cat record;
   v_existing uuid;
   v_bills int := 0;
   v_soon int := 0;
   v_over int := 0;
 begin
+  v_today := coalesce(p_today, private.today_myt());
+  v_month := private.month_start(v_today);
+
   -- 1. Generate this month's bills whose billing date has arrived.
   for v_cat in
     select c.code
@@ -27,8 +30,15 @@ begin
     select id into v_existing from public.bills
      where category_code = v_cat.code and billing_month = v_month;
     if v_existing is null then
-      perform private.generate_bill(v_cat.code, v_month, null);
-      v_bills := v_bills + 1;
+      -- One failing category must not stop the other categories or the reminders.
+      begin
+        perform private.generate_bill(v_cat.code, v_month, null);
+        v_bills := v_bills + 1;
+      exception when others then
+        raise warning 'run_daily_jobs: bill for category % failed: %', v_cat.code, sqlerrm;
+        perform private.audit(null, 'job.bill_failed', 'bill_categories', v_cat.code, null,
+          jsonb_build_object('billing_month', v_month, 'error', sqlerrm), sqlerrm);
+      end;
     end if;
   end loop;
 
