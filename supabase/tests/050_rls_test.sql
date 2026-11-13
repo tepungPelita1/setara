@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(29);
 
 -- Fixture
 create temp table ids (k text primary key, v uuid);
@@ -82,6 +82,16 @@ select throws_ok($$select public.is_admin()$$, '42501', null, 'anon cannot call 
 reset role;
 select tests.clear_authentication();
 select is((select public.is_admin()), false, 'is_admin false with no session');
+
+-- Default privileges: new objects are not exposed to client roles
+create function public.dummy_fn() returns int language sql as $$ select 1 $$;
+create table public.dummy_tbl (id int);
+select ok(not has_function_privilege('anon', 'public.dummy_fn()', 'execute'), 'new function not executable by anon');
+select ok(not has_function_privilege('authenticated', 'public.dummy_fn()', 'execute'), 'new function not executable by authenticated');
+select ok(not has_table_privilege('anon', 'public.dummy_tbl', 'select'), 'new table not selectable by anon');
+select ok(not has_table_privilege('authenticated', 'public.dummy_tbl', 'select'), 'new table not selectable by authenticated');
+select ok(not has_sequence_privilege('anon', 'public.audit_log_id_seq', 'usage'), 'anon has no usage on sequence');
+select ok(not has_sequence_privilege('authenticated', 'public.audit_log_id_seq', 'usage'), 'authenticated has no usage on sequence');
 
 select * from finish();
 rollback;

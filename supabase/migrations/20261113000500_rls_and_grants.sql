@@ -3,9 +3,17 @@
 -- There are deliberately no insert/update/delete policies or grants: a direct write
 -- fails at the privilege check (42501) before RLS is consulted.
 
--- Functions: nothing is callable by default from now on; every RPC is granted explicitly.
+-- Default privileges: objects created by postgres from now on are not reachable by client roles.
+-- Functions: PUBLIC's execute comes from the global default, which a per-schema revoke cannot
+-- remove, so revoke it globally. anon/authenticated grants come from per-schema defaults.
+-- Every RPC must be granted explicitly.
+alter default privileges for role postgres revoke execute on functions from public;
 alter default privileges for role postgres in schema public
   revoke execute on functions from public, anon, authenticated;
+alter default privileges for role postgres in schema public
+  revoke all on sequences from anon, authenticated;
+alter default privileges for role postgres in schema public
+  revoke all on tables from anon, authenticated;
 
 -- RLS predicates. They live in public because policies run as the querying role,
 -- which has no usage on schema private.
@@ -72,6 +80,7 @@ $$;
 
 -- Table grants: select only, authenticated only (views count as tables here).
 revoke all on all tables in schema public from anon, authenticated;
+revoke all on all sequences in schema public from anon, authenticated;
 grant select on
   public.occupants, public.bill_categories, public.bills, public.obligations,
   public.payments, public.payment_details, public.payment_recipient,
