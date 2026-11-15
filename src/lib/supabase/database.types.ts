@@ -363,6 +363,9 @@ isOneToOne: false
 "svc_password_changed":
 { Args: { "p_user_id": string }; Returns: undefined
                            },
+"svc_password_reset":
+{ Args: { "p_actor_id": string,"p_user_id": string }; Returns: undefined
+                           },
 "update_category":
 { Args: { "p_billing_day": number,"p_code": string,"p_default_amount_sen"?: number,"p_due_day": number }; Returns: undefined
                            },
