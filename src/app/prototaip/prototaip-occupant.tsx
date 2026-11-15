@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { Bell, Copy, FileText, KeyRound, LogOut, Monitor, Moon, Sun, Upload, ChevronRight } from "lucide-react";
 import {
-  MONTHS, TODAY, monthLabel, relativeDeadline, rm, shortDate, type Bill, type Status,
+  MONTHS, TODAY, dueText, monthLabel, relativeDeadline, rm, shortDate, type Bill, type Status,
 } from "./prototaip-data";
 import { useMonthBills, useStore, type Theme } from "./prototaip-store";
 import {
@@ -129,7 +129,7 @@ function MyBillRow({ bill, onClick }: { bill: Bill; onClick: () => void }) {
   const meta =
     ob.status === "pending" ? "Admin belum isi jumlah" :
     ob.status === "paid" ? `Dibayar ${shortDate(ob.payment!.at)}` :
-    `Tamat ${shortDate(bill.dueDate)} · ${relativeDeadline(bill.dueDate).toLowerCase()}`;
+    dueText(bill.dueDate);
   return (
     <li>
       <button type="button" onClick={onClick} className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-2.5 rounded-item bg-card px-3 py-2.5 text-left transition-colors hover:bg-accent">
@@ -714,12 +714,34 @@ function CopyRow({ k, v, onCopy }: { k: string; v: string; onCopy?: (v: string) 
 }
 
 function ReceiptSheet({ paymentId, onClose }: { paymentId: string; onClose: () => void }) {
-  const { payments, bills, occupants, billName, share, occName, recipient } = useStore();
+  const { payments, bills, occupants, billName } = useStore();
   const p = payments.find((x) => x.id === paymentId)!;
   const b = bills.find((x) => x.id === p.billId)!;
   const o = occupants.find((x) => x.id === p.occupantId)!;
   return (
     <Sheet open onClose={onClose} title="Resit" description={`${o.name} · ${billName(b)}`}>
+      <ReceiptView paymentId={paymentId} />
+    </Sheet>
+  );
+}
+
+/** Receipt image + payment facts, with the admin reset action. Used in the sheet and the laptop side panel. */
+export function ReceiptView({ paymentId }: { paymentId: string }) {
+  const { payments, bills, occupants, billName, share, occName, recipient, isAdmin, actions } = useStore();
+  const [confirm, setConfirm] = useState(false);
+  const [reason, setReason] = useState("");
+  const [err, setErr] = useState("");
+  const p = payments.find((x) => x.id === paymentId)!;
+  const b = bills.find((x) => x.id === p.billId)!;
+  const o = occupants.find((x) => x.id === p.occupantId)!;
+  const late = p.at > b.dueDate;
+  return (
+    <div className="flex flex-col gap-4">
+      {p.voided && (
+        <p className="rounded-item bg-status-overdue-bg px-3 py-2 text-sm text-status-overdue-fg">
+          Bayaran ini dah diset semula oleh {occName(p.voided.by)} ({shortDate(p.voided.at)}): “{p.voided.reason}”
+        </p>
+      )}
       {p.receipt ? (
         <div className="mx-auto flex w-full max-w-xs flex-col gap-2 rounded-item border border-border bg-white p-5 font-mono text-xs text-black">
           <p className="text-center text-sm font-bold">DuitNow Transfer</p>
@@ -735,7 +757,34 @@ function ReceiptSheet({ paymentId, onClose }: { paymentId: string; onClose: () =
       ) : (
         <Empty title="Tiada resit" body={`Direkod oleh admin (${occName(p.recordedBy ?? "")}): ${p.reason}`} />
       )}
-      <p className="mt-3 text-center text-xs text-muted-foreground">Pautan resit tamat dalam masa singkat. Hanya pemilik dan admin boleh lihat.</p>
-    </Sheet>
+
+      <dl className="flex flex-col divide-y divide-border rounded-item bg-muted/60 px-4 text-sm">
+        <Row k="Penghuni" v={o.name} />
+        <Row k="Bil" v={billName(b)} />
+        <Row k="Jumlah" v={rm(share(b)!)} />
+        <Row k="Dihantar" v={`${shortDate(p.at)}, ${p.time}${late ? " · lewat" : ""}`} />
+        {p.recordedBy && <Row k="Oleh" v={`Admin (${occName(p.recordedBy)})`} />}
+      </dl>
+
+      {isAdmin && !p.voided && (
+        <Button variant="secondary" onClick={() => { setConfirm(true); setReason(""); setErr(""); }}>Set semula bayaran</Button>
+      )}
+      <p className="text-center text-xs text-muted-foreground">Pautan resit tamat dalam masa singkat. Hanya pemilik dan admin boleh lihat.</p>
+
+      <Confirm open={confirm} onClose={() => setConfirm(false)} title="Set semula bayaran?"
+        description={`Status ${o.name} untuk ${billName(b)} akan kembali ke ${TODAY > b.dueDate ? "Lewat" : "Belum Bayar"}. Rekod asal disimpan dan ${o.name} akan dimaklumkan dengan sebab ini.`}
+        actions={<>
+          <Button variant="ghost" onClick={() => setConfirm(false)}>Batal</Button>
+          <Button variant="destructive" onClick={() => {
+            if (!reason.trim()) { setErr("Sebab wajib diisi."); return; }
+            actions.resetPayment(p.id, reason.trim()); setConfirm(false);
+          }}>Set semula</Button>
+        </>}>
+        <Field label="Sebab" error={err}>
+          <textarea value={reason} onChange={(e) => { setReason(e.target.value); setErr(""); }} rows={3}
+            placeholder="Contoh: Resit bukan untuk bil ini" className={cx(inputClass, "h-auto py-2.5")} />
+        </Field>
+      </Confirm>
+    </div>
   );
 }

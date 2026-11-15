@@ -5,14 +5,14 @@ import { useState } from "react";
 import { FileText, KeyRound, Pencil, Plus, QrCode, Shield, ShieldCheck, Upload, UserCheck, UserX, Copy } from "lucide-react";
 import { TODAY, monthLabel, rm, shortDate, type Bill, type Category, type Occupant } from "./prototaip-data";
 import { useMonthBills, useStore } from "./prototaip-store";
-import { MonthPicker } from "./prototaip-occupant";
+import { Pantau } from "./prototaip-pantau";
 import {
-  Avatar, Button, Card, Confirm, Field, Input, MoneyInput, SectionTitle, Sheet, StatusBadge, StatusIcon, cx, inputClass,
+  Avatar, Button, Card, Confirm, Field, Input, MoneyInput, SectionTitle, Sheet, StatusBadge, cx, inputClass,
 } from "./prototaip-ui";
 
-type Sub = "ringkasan" | "penghuni" | "bil" | "penerima" | "log";
+type Sub = "pantau" | "penghuni" | "bil" | "penerima" | "log";
 const SUBS: { v: Sub; label: string }[] = [
-  { v: "ringkasan", label: "Ringkasan" },
+  { v: "pantau", label: "Pantau" },
   { v: "bil", label: "Bil" },
   { v: "penghuni", label: "Penghuni" },
   { v: "penerima", label: "Penerima" },
@@ -20,7 +20,7 @@ const SUBS: { v: Sub; label: string }[] = [
 ];
 
 export function UrusScreen() {
-  const [sub, setSub] = useState<Sub>("ringkasan");
+  const [sub, setSub] = useState<Sub>("pantau");
   return (
     <div className="flex flex-col gap-4">
       <header>
@@ -37,127 +37,11 @@ export function UrusScreen() {
           ))}
         </div>
       </nav>
-      {sub === "ringkasan" && <Ringkasan goBil={() => setSub("bil")} />}
+      {sub === "pantau" && <Pantau goBil={() => setSub("bil")} />}
       {sub === "bil" && <BilAdmin />}
       {sub === "penghuni" && <PenghuniAdmin />}
       {sub === "penerima" && <PenerimaAdmin />}
       {sub === "log" && <LogAdmin />}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Ringkasan (PRD §12)
-// ---------------------------------------------------------------------------
-
-function Ringkasan({ goBil }: { goBil: () => void }) {
-  const { month, setMonth, occupants, obligation, categories, payments, bills, setSheet, billName } = useStore();
-  const monthBills = useMonthBills(month);
-  let total = 0, collected = 0, expected = 0, surplus = 0;
-  const overdue: { b: Bill; o: Occupant }[] = [];
-  const paidCount = new Map<string, number>();
-  for (const b of monthBills) {
-    if (b.totalSen == null) continue;
-    const s = obligation(b, occupants[0].id).shareSen!;
-    total += b.totalSen; surplus += s * b.occupantCount - b.totalSen;
-    for (const o of occupants) {
-      const ob = obligation(b, o.id);
-      expected += s;
-      if (ob.status === "paid") { collected += s; paidCount.set(o.id, (paidCount.get(o.id) ?? 0) + 1); }
-      if (ob.status === "overdue") overdue.push({ b, o });
-    }
-  }
-  const withAmount = monthBills.filter((b) => b.totalSen != null).length;
-  const fully = occupants.filter((o) => (paidCount.get(o.id) ?? 0) === withAmount).length;
-  const pending = monthBills.filter((b) => b.totalSen == null);
-  const recent = payments.filter((p) => !p.voided && bills.find((b) => b.id === p.billId)?.month === month)
-    .sort((a, b) => (b.at + b.time).localeCompare(a.at + a.time)).slice(0, 6);
-
-  return (
-    <>
-      <div className="flex justify-end"><MonthPicker value={month} onChange={setMonth} /></div>
-
-      {pending.length > 0 && (
-        <Card hero className="flex flex-col gap-3">
-          <SectionTitle>Perlu tindakan</SectionTitle>
-          {pending.map((b) => (
-            <div key={b.id} className="flex items-center gap-3 rounded-item bg-card px-3 py-2.5">
-              <StatusIcon status="pending" className="size-[22px]" />
-              <div className="flex-1"><p className="text-sm font-semibold">{categories.find((c) => c.code === b.code)!.name}</p><p className="text-xs text-muted-foreground">Menunggu jumlah sejak {shortDate(b.billedOn)}</p></div>
-              <Button variant="primary" className="h-9" onClick={goBil}>Isi jumlah</Button>
-            </div>
-          ))}
-        </Card>
-      )}
-
-      <Card>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-          <Kpi k="Perbelanjaan rumah" v={rm(total)} />
-          <Kpi k="Dikutip" v={rm(collected)} />
-          <Kpi k="Tertunggak" v={rm(expected - collected)} bad={overdue.length > 0} />
-          <Kpi k="Lebihan" v={rm(surplus)} />
-          <Kpi k="Lunas semua" v={`${fully}/${occupants.length}`} />
-          <Kpi k="Belum lunas" v={`${occupants.length - fully}`} />
-        </div>
-      </Card>
-
-      <Card className="flex flex-col gap-3">
-        <SectionTitle>Kutipan setiap bil</SectionTitle>
-        {monthBills.map((b) => {
-          const cat = categories.find((c) => c.code === b.code)!;
-          const paid = occupants.filter((o) => obligation(b, o.id).status === "paid").length;
-          return (
-            <div key={b.id} className="flex flex-col gap-1.5">
-              <div className="flex justify-between text-sm"><span className="font-semibold">{cat.name}</span>
-                <span className="text-muted-foreground tabular-nums">{b.totalSen == null ? "Menunggu jumlah" : `${paid}/${occupants.length} · ${rm(paid * obligation(b, occupants[0].id).shareSen!)} / ${rm(b.totalSen)}`}</span></div>
-              <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${(paid / occupants.length) * 100}%` }} /></div>
-            </div>
-          );
-        })}
-      </Card>
-
-      <Card className="flex flex-col gap-3">
-        <SectionTitle aside={`${overdue.length} obligasi`}>Bayaran lewat</SectionTitle>
-        {overdue.length === 0 ? <p className="text-sm text-muted-foreground">Tiada bayaran lewat.</p> : (
-          <ul className="flex flex-col gap-2">
-            {overdue.map(({ b, o }) => (
-              <li key={b.id + o.id}>
-                <button type="button" onClick={() => setSheet({ kind: "cell", billId: b.id, occupantId: o.id })} className="flex w-full items-center gap-3 rounded-item px-1 py-1.5 text-left hover:bg-accent">
-                  <Avatar occ={o} size={32} />
-                  <span className="flex-1 text-sm"><b>{o.name}</b> · {categories.find((c) => c.code === b.code)!.name}</span>
-                  <StatusBadge status="overdue" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      <Card className="flex flex-col gap-3">
-        <SectionTitle>Bayaran terkini</SectionTitle>
-        <ul className="flex flex-col gap-1">
-          {recent.map((p) => {
-            const o = occupants.find((x) => x.id === p.occupantId)!;
-            const b = bills.find((x) => x.id === p.billId)!;
-            return (
-              <li key={p.id} className="flex items-center gap-3 py-1.5">
-                <Avatar occ={o} size={32} />
-                <div className="min-w-0 flex-1"><p className="truncate text-sm"><b>{o.name}</b> · {billName(b)}</p><p className="text-xs text-muted-foreground tabular-nums">{shortDate(p.at)}, {p.time}</p></div>
-                <Button variant="secondary" className="h-9 px-3" onClick={() => setSheet({ kind: "receipt", paymentId: p.id })}>Resit</Button>
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-    </>
-  );
-}
-
-function Kpi({ k, v, bad }: { k: string; v: string; bad?: boolean }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-xs font-medium text-muted-foreground">{k}</p>
-      <p className={cx("text-lg font-bold tracking-tight tabular-nums", bad && "text-status-overdue-fg")}>{v}</p>
     </div>
   );
 }

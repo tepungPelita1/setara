@@ -254,6 +254,13 @@ export function relativeDeadline(due: string) {
   if (d === 0) return "Tamat hari ini";
   return `Lewat ${-d} hari`;
 }
+/** "Tamat 20 Nov · 5 hari lagi", "Tamat hari ini (15 Nov)", "Lewat 8 hari (tamat 7 Nov)" */
+export function dueText(due: string) {
+  const d = dayDiff(due, TODAY);
+  if (d > 0) return `Tamat ${shortDate(due)} · ${d} hari lagi`;
+  if (d === 0) return `Tamat hari ini (${shortDate(due)})`;
+  return `Lewat ${-d} hari (tamat ${shortDate(due)})`;
+}
 export function initials(name: string) {
   return name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 }
