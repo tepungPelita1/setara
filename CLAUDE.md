@@ -25,11 +25,12 @@ supabase migration new <name>
 supabase test db   # pgTAP tests in supabase/tests/ (needs the stack running)
 supabase gen types typescript --local > src/lib/supabase/database.types.ts   # regenerate after schema changes
 node scripts/create-first-admin.mjs   # create the first admin (see script header for env vars)
+node scripts/build-cloud-sql.mjs      # bundle migrations into supabase/cloud-setup.sql (see docs/supabase-cloud-setup.md)
 ```
 
 `supabase start` must be running before `npm run dev`, otherwise every Supabase call fails. Studio: http://127.0.0.1:54323 · API: http://127.0.0.1:54321 · Inbucket: http://127.0.0.1:54324 (unused — the app sends no email).
 
-**Database tests are pgTAP**: `supabase test db` runs `supabase/tests/*.sql`. Vitest (small TS logic) is approved but not set up; no UI tests. Don't invent `npm test` before a TS harness exists.
+**Database tests are pgTAP**: `supabase test db` runs `supabase/tests/*.sql`. Run `supabase db reset` first so the tests see the current migrations. Vitest (small TS logic) is approved but not set up; no UI tests. Don't invent `npm test` before a TS harness exists.
 
 Seed files: `supabase/seed.sql` is local-dev only (categories, recipient row, four users with the public password `password123`); `supabase/production-seed.sql` holds only the categories and recipient row and is run once on a new project.
 
@@ -63,7 +64,7 @@ Env: copy `.env.example` → `.env.local`; local dev points at `http://127.0.0.1
 - **Receipts** go in a *private* Storage bucket, served via signed URLs — never a public bucket. Only the owner and admins can read them; original bill statements are readable by all occupants.
 - **"Lewat" (overdue) is derived at read time** from the deadline (23:59 Asia/Kuala_Lumpur), never stored.
 - **Records are never deleted or silently overwritten**; admin corrections require a reason and go to the append-only audit log.
-- **Schema lives in `supabase/migrations/`**; clients are SELECT-only, writes go through RPCs in `public`, helpers in `private`; error codes `SETARA_*`. Generated types: `src/lib/supabase/database.types.ts` (regenerate, never hand-edit).
+- **Schema lives in `supabase/migrations/`**; clients are SELECT-only, writes go through RPCs in `public`, helpers in `private`; error codes `SETARA_*`. Default privileges for `postgres` are revoked, so every new function or table needs an explicit `grant` or clients get `42501`. Generated types: `src/lib/supabase/database.types.ts` (regenerate, never hand-edit).
 
 ## Current state
 

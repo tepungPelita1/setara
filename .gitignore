@@ -34,6 +34,9 @@ yarn-error.log*
 .env*
 !.env.example
 
+# generated SQL bundle for the Supabase Cloud SQL Editor (scripts/build-cloud-sql.mjs)
+/supabase/cloud-setup.sql
+
 # vercel
 .vercel
 
