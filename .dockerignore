@@ -1,0 +1,21 @@
+# Secrets and local settings
+.env*
+
+# Rebuilt inside the image
+node_modules
+.next
+*.tsbuildinfo
+next-env.d.ts
+
+# Not needed to build the app
+.git
+.github
+.gitignore
+.dockerignore
+.claude
+Dockerfile
+supabase
+docs
+coverage
+*.md
+npm-debug.log*
