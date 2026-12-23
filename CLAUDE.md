@@ -16,7 +16,8 @@ User-facing copy is **Malay** (`<html lang="ms">`). Keep new UI strings in Malay
 npm run dev        # Next.js dev server (Turbopack) -> http://localhost:3000
 npm run build      # production build (output: "standalone")
 npm run lint       # eslint (flat config, eslint-config-next)
-npx tsc --noEmit   # typecheck; there is no npm script for it
+npm run typecheck  # next typegen + tsc (route types such as PageProps<"/x"> need typegen first)
+npm test           # Vitest: money, dates, files, demo repository, matrix, payments, audit text, share target
 
 supabase start     # Postgres 17 + Auth + Storage + Realtime + Studio (needs Docker Desktop)
 supabase stop
@@ -28,9 +29,9 @@ node scripts/create-first-admin.mjs   # create the first admin (see script heade
 node scripts/build-cloud-sql.mjs      # bundle migrations into supabase/cloud-setup.sql (see docs/supabase-cloud-setup.md)
 ```
 
-`supabase start` must be running before `npm run dev`, otherwise every Supabase call fails. Studio: http://127.0.0.1:54323 · API: http://127.0.0.1:54321 · Inbucket: http://127.0.0.1:54324 (unused — the app sends no email).
+`npm run dev` needs no Supabase: it runs on the in-memory `demo` data driver (see Data layer). `supabase start` is only for database work. Studio: http://127.0.0.1:54323 · API: http://127.0.0.1:54321 · Inbucket: http://127.0.0.1:54324 (unused — the app sends no email).
 
-**Database tests are pgTAP**: `supabase test db` runs `supabase/tests/*.sql`. Run `supabase db reset` first so the tests see the current migrations. Vitest (small TS logic) is approved but not set up; no UI tests. Don't invent `npm test` before a TS harness exists.
+**Database tests are pgTAP**: `supabase test db` runs `supabase/tests/*.sql`. Run `supabase db reset` first so the tests see the current migrations. Vitest covers small TS logic in `src/**/__tests__` and `*.test.ts`; there are no UI tests.
 
 Seed files: `supabase/seed.sql` is local-dev only (categories, recipient row, four users with the public password `password123`); `supabase/production-seed.sql` holds only the categories and recipient row and is run once on a new project.
 
@@ -57,6 +58,17 @@ Two factories, both named `createClient`, both anon-key only — pick by executi
 
 Env: copy `.env.example` → `.env.local`; local dev points at `http://127.0.0.1:54321`.
 
+## Data layer
+
+Screens and Server Actions never touch Supabase or the demo store directly:
+
+- `src/lib/data/repository.ts` is the one interface; `getRepository()` in `src/lib/data/index.ts` picks the driver from `SETARA_DATA_DRIVER`.
+- `src/lib/data/demo/` is an in-memory house that follows the same rules and `SETARA_*` error codes as the RPCs. `next dev` defaults to it, and a restart resets it. A production server throws unless the variable is set.
+- The `supabase` driver does not exist yet. When it does, it implements the same interface and no screen should need to change.
+- `getRepository()` awaits `cookies()` and `io()`, so call it under `<Suspense>`; code after it may read the clock.
+- Writes go through `src/app/actions/*` (zod + `runAction`) and the client hook `useSubmit`; they call `refresh()` when done.
+- Next.js keeps visited pages mounted but hidden. Use `useSheet` for drawers and dialogs so they close on navigation.
+
 ## Domain invariants
 
 - **Money is integer sen**, never float. RM200.00 is `20000`. Format only at the display edge.
@@ -68,4 +80,8 @@ Env: copy `.env.example` → `.env.local`; local dev points at `http://127.0.0.1
 
 ## Current state
 
-Phase 1 (database) is done: schema, RLS, storage, RPCs, daily pg_cron job, pgTAP tests, seed data, generated types and typed Supabase clients. The frontend is still a scaffold: `src/app/page.tsx` is a placeholder and `src/components/SupabaseStatus.tsx` is a temporary connectivity probe meant to be deleted once real resident/admin pages exist. Default branch for PRs is `main`.
+Phase 1 (database) is done: schema, RLS, storage, RPCs, daily pg_cron job, pgTAP tests, seed data, generated types and typed Supabase clients.
+
+The app is done on the demo driver: every resident and admin screen, forms, theme, PWA (offline page, Android share target), Dockerfile and CI workflow. `src/app/prototaip/` is the original clickable mock, kept for reference.
+
+Still to do, in this order: the `supabase` data driver, two database gaps (missed months cannot be billed; the overdue notice is sent once per bill even if the deadline is extended), Realtime instead of the 30 s `LiveRefresh`, then go-live on Dokploy. Default branch for PRs is `main`.

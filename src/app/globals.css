@@ -1,26 +1,244 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
+/* shadcn components carry a few `dark:` classes; match them to the token rules below. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) { @slot; }
+  }
+  &:where([data-theme="dark"], [data-theme="dark"] *) { @slot; }
+}
+
+/* Design tokens from DESIGN.md. Light is the default; dark follows the system
+   unless data-theme="light" is set, and data-theme="dark" forces it. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f7f6f3;
+  --foreground: #14161a;
+  --card: #ffffff;
+  --card-foreground: #14161a;
+  --popover: #ffffff;
+  --popover-foreground: #14161a;
+  --primary: #17191d;
+  --primary-foreground: #ffffff;
+  --primary-soft: color-mix(in srgb, #17191d 9%, #ffffff);
+  --secondary: #efeee9;
+  --secondary-foreground: #14161a;
+  --muted: #efeee9;
+  --muted-foreground: #636b77;
+  --accent: #efeee9;
+  --accent-foreground: #14161a;
+  --border: #e5e3dd;
+  --input: #dcd9d2;
+  --ring: #17191d;
+  --destructive: #c62828;
+  --status-paid: #15803d;
+  --status-paid-fg: #166534;
+  --status-paid-bg: #e3f5e9;
+  --status-unpaid: #b45309;
+  --status-unpaid-fg: #92400e;
+  --status-unpaid-bg: #fdf2e1;
+  --status-overdue: #c62828;
+  --status-overdue-fg: #a51d1d;
+  --status-overdue-bg: #fdecec;
+  --status-pending: #8a919c;
+  --status-pending-fg: #5b6470;
+  --status-pending-bg: #f1f0ec;
+  --status-icon-ink: #ffffff;
+  --late-marker: #3f444c;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px -16px rgb(0 0 0 / 0.25);
+  --shadow-sheet: 0 -8px 32px -12px rgb(0 0 0 / 0.25);
+  --card-ring: transparent;
+  --occupant-1: #2f6fd6;
+  --occupant-2: #b4532a;
+  --occupant-3: #7a4cc2;
+  --occupant-4: #0f7a52;
+  --occupant-5: #c2417a;
+  --occupant-6: #5b6b2a;
+  --occupant-7: #1f7f8f;
+  --occupant-8: #8a5a12;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #131210;
+    --foreground: #eceef2;
+    --card: #1c1b18;
+    --card-foreground: #eceef2;
+    --popover: #1c1b18;
+    --popover-foreground: #eceef2;
+    --primary: #f2f3f5;
+    --primary-foreground: #111214;
+    --primary-soft: color-mix(in srgb, #f2f3f5 8%, #1c1b18);
+    --secondary: #26241f;
+    --secondary-foreground: #eceef2;
+    --muted: #26241f;
+    --muted-foreground: #9aa1ac;
+    --accent: #26241f;
+    --accent-foreground: #eceef2;
+    --border: #2d2b27;
+    --input: #37342f;
+    --ring: #f2f3f5;
+    --destructive: #f87171;
+    --status-paid: #4ade80;
+    --status-paid-fg: #86efac;
+    --status-paid-bg: #11291b;
+    --status-unpaid: #fbbf24;
+    --status-unpaid-fg: #fcd34d;
+    --status-unpaid-bg: #2b2110;
+    --status-overdue: #f87171;
+    --status-overdue-fg: #fca5a5;
+    --status-overdue-bg: #2e1515;
+    --status-pending: #6f7783;
+    --status-pending-fg: #9aa1ac;
+    --status-pending-bg: #1f1e1b;
+    --status-icon-ink: #131210;
+    --late-marker: #c9ced6;
+    --shadow-card: none;
+    --shadow-sheet: 0 -1px 0 #2d2b27;
+    --card-ring: #2d2b27;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --background: #131210;
+  --foreground: #eceef2;
+  --card: #1c1b18;
+  --card-foreground: #eceef2;
+  --popover: #1c1b18;
+  --popover-foreground: #eceef2;
+  --primary: #f2f3f5;
+  --primary-foreground: #111214;
+  --primary-soft: color-mix(in srgb, #f2f3f5 8%, #1c1b18);
+  --secondary: #26241f;
+  --secondary-foreground: #eceef2;
+  --muted: #26241f;
+  --muted-foreground: #9aa1ac;
+  --accent: #26241f;
+  --accent-foreground: #eceef2;
+  --border: #2d2b27;
+  --input: #37342f;
+  --ring: #f2f3f5;
+  --destructive: #f87171;
+  --status-paid: #4ade80;
+  --status-paid-fg: #86efac;
+  --status-paid-bg: #11291b;
+  --status-unpaid: #fbbf24;
+  --status-unpaid-fg: #fcd34d;
+  --status-unpaid-bg: #2b2110;
+  --status-overdue: #f87171;
+  --status-overdue-fg: #fca5a5;
+  --status-overdue-bg: #2e1515;
+  --status-pending: #6f7783;
+  --status-pending-fg: #9aa1ac;
+  --status-pending-bg: #1f1e1b;
+  --status-icon-ink: #131210;
+  --late-marker: #c9ced6;
+  --shadow-card: none;
+  --shadow-sheet: 0 -1px 0 #2d2b27;
+  --card-ring: #2d2b27;
+  color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-status-paid: var(--status-paid);
+  --color-status-paid-fg: var(--status-paid-fg);
+  --color-status-paid-bg: var(--status-paid-bg);
+  --color-status-unpaid: var(--status-unpaid);
+  --color-status-unpaid-fg: var(--status-unpaid-fg);
+  --color-status-unpaid-bg: var(--status-unpaid-bg);
+  --color-status-overdue: var(--status-overdue);
+  --color-status-overdue-fg: var(--status-overdue-fg);
+  --color-status-overdue-bg: var(--status-overdue-bg);
+  --color-status-pending: var(--status-pending);
+  --color-status-pending-fg: var(--status-pending-fg);
+  --color-status-pending-bg: var(--status-pending-bg);
+  --color-status-icon-ink: var(--status-icon-ink);
+  --color-late-marker: var(--late-marker);
+  --shadow-card: var(--shadow-card);
+  --shadow-sheet: var(--shadow-sheet);
+  /* luma's radius scale, pinned to the DESIGN.md shapes */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-4xl: 24px;
+  --radius-card: 24px;
+  --radius-item: 16px;
+  --radius-cell: 12px;
+  --radius-input: 14px;
+  --radius-sheet: 28px;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* DESIGN.md type scale. `display` appears once per screen. */
+@utility type-display {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+@utility type-title {
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+@utility type-heading {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+@keyframes sheet {
+  from { transform: translateY(24px); opacity: 0.6; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
